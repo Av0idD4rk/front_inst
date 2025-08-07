@@ -2,85 +2,92 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "../hooks/useAuth";
-import { fetcher, API_URL } from "../lib/api";
-import { TaskConfig, Instance } from "../types";
+import { useAuth } from "@/hooks/useAuth";
+import { fetcher, authFetch, API_URL } from "@/lib/api";
+import { TaskEntry, Instance } from "@/types";
 import TaskCard from "../components/TaskCard";
+import InstanceCard from "../components/InstanceCard";
 import InstanceModal from "../components/InstanceModal";
 
 export default function HomePage() {
-  const { token } = useAuth();
-  const router = useRouter();
-  const [tasks, setTasks] = useState<Record<string,TaskConfig>>({});
-  const [selected, setSelected] = useState<string | null>(null);
-  const [instances, setInstances] = useState<Instance[]>([]);
+    const { token } = useAuth();
+    const router = useRouter();
 
-  useEffect(() => {
-    if (!token) return router.push("/login");
-    // fetch task list from /tasks
-    fetcher<Record<string, TaskConfig>>(`${API_URL}/tasks`).then(setTasks);
-    // fetch user instances
-    fetcher<Instance[]>(`${API_URL}/instances`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }).then(setInstances);
-  }, [token]);
+    const [instances, setInstances] = useState<Instance[]>([]);
+    const [endpointMap, setEndpointMap] = useState<Record<number, string>>({});
+    const [selected, setSelected] = useState<string | null>(null);
+    const [tasks, setTasks] = useState<TaskEntry[]>([]);
 
-  return (
-      <>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {Object.entries(tasks).map(([name, cfg]) => (
-              <TaskCard
-                  key={name}
-                  name={name}
-                  protocol={cfg.protocol}
-                  onClick={() => setSelected(name)}
-              />
-          ))}
-        </div>
+    useEffect(() => {
+        if (!token) return router.push("/login");
 
-        {selected && (
-            <InstanceModal
-                taskName={selected}
-                token={token!}
-                onClose={() => setSelected(null)}
-                onInstanceChange={(list) => setInstances(list)}
-            />
-        )}
+        // <-- FETCH AS ARRAY -->
+        fetcher<TaskEntry[]>(`${API_URL}/tasks`)
+            .then((arr) => {
+                console.log("Loaded tasks:", arr);
+                setTasks(arr);
+            })
+            .catch(console.error);
 
-        <section className="mt-12">
-          <h2 className="text-xl font-semibold mb-4">Your Instances</h2>
-          <div className="space-y-4">
-            {instances.map((inst) => (
-                <div
-                    key={inst.id}
-                    className="p-4 bg-white rounded shadow flex justify-between items-center"
-                >
-                  <div>
-                    <div className="font-medium">{inst.task_name}</div>
-                    <div className="text-sm text-gray-500">{inst.endpoint}</div>
-                  </div>
-                  <div>
-                    Expires in{" "}
-                    <Timer expiresAt={inst.expires_at} />
-                  </div>
-                </div>
-            ))}
-          </div>
-        </section>
-      </>
-  );
-}
+        reloadInstances();
+    }, [token]);
 
-// Simple countdown Timer
-function Timer({ expiresAt }: { expiresAt: string }) {
-  const [secs, setSecs] = useState(() => Math.max(0,
-      Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000)
-  ));
-  useEffect(() => {
-    if (secs <= 0) return;
-    const id = setInterval(() => setSecs((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const m = Math.floor(secs / 60), s = secs % 60;
-  return <span>{m}m {s}s</span>;
+    async function reloadInstances() {
+        const list = await authFetch(`${API_URL}/instances`, token!).then(r => r.json());
+        setInstances(list);
+        console.log(list)
+    }
+
+    function handleDeploy(inst: Instance, endpoint: string) {
+        setEndpointMap((m) => ({ ...m, [inst.id]: endpoint }));
+        reloadInstances();
+    }
+
+    async function handleAction(action: "stop"|"restart"|"extend", id: number) {
+        await authFetch(`${API_URL}/${action}`, token!, {
+            method: "POST",
+            body: JSON.stringify({ instance_id: id }),
+        });
+        reloadInstances();
+    }
+
+    return (
+        <>
+            {/* Render the task cards from the *tasks* array */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                {tasks.map((task) => (
+                    <TaskCard
+                        key={task.name}
+                        name={task.name}                  // guaranteed to be the string name
+                        protocol="http"
+                        onClick={() => setSelected(task.name)}
+                    />
+                ))}
+            </div>
+
+            <section className="mt-12 space-y-4">
+                {instances.map((inst) => (
+                    <InstanceCard
+                        key={inst.id}
+                        id={inst.id}
+                        task_name={inst.task_name}
+                        expires_in_secs={inst.expires_in_secs}
+                        endpoint={endpointMap[inst.id] ?? "(loading...)"}
+                        onAction={handleAction}
+                    />
+                ))}
+            </section>
+
+            {/* Modal for starting a new one */}
+            {selected && (
+                <InstanceModal
+                    taskName={selected}
+                    token={token!}
+                    onClose={() => setSelected(null)}
+                    onDeploy={handleDeploy}
+                    onAction={handleAction}
+                />
+            )}
+        </>
+    );
 }

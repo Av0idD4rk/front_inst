@@ -1,12 +1,14 @@
-export interface TaskConfig {
-    protocol: "http" | "tcp";
+export interface TaskEntry {
+    name: string;
+    protocol: string;
     container_port: number;
 }
 
 export interface Instance {
     id: number;
     task_name: string;
-    endpoint: string;
-    expires_at: string;
+    expires_in_secs: number;
+    port: number;
+    container_id: string;
     status: "Running" | "Stopped" | "Expired";
 }

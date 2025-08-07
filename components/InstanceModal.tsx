@@ -1,58 +1,76 @@
 "use client";
 
-import { FC, useState } from "react";
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter } from "shadcn/ui/dialog";
-import { Button } from "shadcn/ui/button";
-import { Input } from "shadcn/ui/input";
-import { API_URL, authFetch } from "../lib/api";
-import { Instance } from "../types";
+import {FC, useState} from "react";
+import {useEffect} from "react";
+import {Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle} from "@/components/ui/dialog";
+import {Button} from "@/components/ui/button";
+import {API_URL, authFetch} from "@/lib/api";
+import {Instance} from "@/types";
+import {ClockIcon} from "@heroicons/react/24/outline";
 
-interface InstanceModalProps {
+export interface InstanceModalProps {
     taskName: string;
     token: string;
     onClose: () => void;
-    onInstanceChange: (instances: Instance[]) => void;
+    onDeploy: (inst: Instance, endpoint: string) => void;
+    onAction: (
+        action: "stop" | "restart" | "extend",
+        instanceId: number
+    ) => Promise<void>;
 }
 
 const InstanceModal: FC<InstanceModalProps> = ({
-                                                   taskName, token, onClose, onInstanceChange,
+                                                   taskName, token, onClose, onDeploy, onAction
                                                }) => {
     const [busy, setBusy] = useState(false);
     const [inst, setInst] = useState<Instance | null>(null);
+    const [endpoint, setEndpoint] = useState<string>("");
+
+    const [secondsLeft, setSecondsLeft] = useState<number>(0);
 
     async function start() {
         setBusy(true);
         const res = await authFetch(`${API_URL}/deploy`, token, {
             method: "POST",
-            body: JSON.stringify({ task: taskName }),
+            body: JSON.stringify({
+                captcha_token: "null",
+                task: "foo_task",
+            }),
         });
         const data: { instance: Instance; endpoint: string } = await res.json();
+        // store locally so the modal shows the deployed UI
         setInst(data.instance);
-        // refresh list
-        const all = await authFetch(`${API_URL}/instances`, token).then(r => r.json());
-        onInstanceChange(all);
+        setEndpoint(data.endpoint);
+        // also let the parent know (so InstanceCard can pick it up)
+        onDeploy(data.instance, data.endpoint);
         setBusy(false);
     }
 
-    async function act(action: "stop"|"restart"|"extend") {
+    // tick the countdown every second
+    useEffect(() => {
+        if (secondsLeft <= 0) return;
+        const id = setInterval(() => {
+            setSecondsLeft((s) => Math.max(0, s - 1));
+        }, 1000);
+        return () => clearInterval(id);
+    }, [secondsLeft]);
+
+    async function act(
+        action: "stop" | "restart" | "extend"
+    ) {
         if (!inst) return;
         setBusy(true);
-        await authFetch(`${API_URL}/${action}`, token, {
-            method: "POST",
-            body: JSON.stringify({ instance_id: inst.id }),
-        });
-        // refresh
-        const all = await authFetch(`${API_URL}/instances`, token).then(r => r.json());
-        onInstanceChange(all);
+        await onAction(action, inst.id);
         setBusy(false);
     }
 
     return (
         <Dialog open onOpenChange={onClose}>
-            <DialogTrigger asChild><></DialogTrigger>
+            <DialogTrigger asChild></DialogTrigger>
             <DialogContent>
+                <DialogTitle>Instance</DialogTitle>
                 <DialogHeader>
-                    <h3 className="text-lg font-medium">Instance: {taskName}</h3>
+                    <h3 className="text-lg font-medium">{taskName}</h3>
                 </DialogHeader>
 
                 {!inst ? (
@@ -63,11 +81,20 @@ const InstanceModal: FC<InstanceModalProps> = ({
                     </div>
                 ) : (
                     <div className="space-y-4">
+                        {/* Endpoint display */}
                         <div>
-                            <span className="font-semibold">Endpoint:</span>{" "}
-                            <code className="bg-gray-100 px-1 py-0.5 rounded">
-                                {inst.endpoint}
-                            </code>
+                            <label className="font-semibold">Endpoint:</label>
+                            <a href={endpoint} className="mt-1 text-blue-600 underline break-all">
+                                {endpoint}
+                            </a>
+                        </div>
+
+                        <div className="flex items-center space-x-2 text-gray-700">
+                            <ClockIcon className="h-5 w-5"/>
+                            <span>
+                Expires in{" "}
+                                {Math.floor(secondsLeft / 60)}m {secondsLeft % 60}s
+              </span>
                         </div>
                         <div className="flex gap-2">
                             <Button onClick={() => act("extend")} disabled={busy}>
@@ -90,7 +117,7 @@ const InstanceModal: FC<InstanceModalProps> = ({
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-);
+    );
 };
 
 export default InstanceModal;

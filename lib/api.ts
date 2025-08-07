@@ -1,4 +1,4 @@
-export const API_URL = "http://ctf.av0idd4rk.ru";
+export const API_URL = "http://ctf.av0idd4rk.ru:8080";
 
 export async function fetcher<T>(input: RequestInfo, init?: RequestInit): Promise<T> {
     const res = await fetch(input, init);

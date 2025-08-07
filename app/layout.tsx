@@ -1,5 +1,6 @@
-import "../globals.css";
-import { AuthProvider } from "../context/AuthContext";
+import "./globals.css";
+import { AuthProvider } from "@/context/AuthContext";
+import Navbar from "@/components/Navbar";
 
 export const metadata = {
     title: "CTF Dashboard",
@@ -14,9 +15,7 @@ export default function RootLayout({
         <html lang="en">
         <body className="min-h-screen bg-gray-50">
         <AuthProvider>
-            <header className="bg-white shadow p-4">
-                <h1 className="text-2xl font-bold">CTF Dashboard</h1>
-            </header>
+            <Navbar/>
             <main className="p-6">{children}</main>
         </AuthProvider>
         </body>
