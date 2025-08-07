@@ -34,15 +34,14 @@ const InstanceModal: FC<InstanceModalProps> = ({
             method: "POST",
             body: JSON.stringify({
                 captcha_token: "null",
-                task: "foo_task",
+                task: taskName,
             }),
         });
-        const data: { instance: Instance; endpoint: string } = await res.json();
-        // store locally so the modal shows the deployed UI
+        const data: { instance: Instance } = await res.json();
+        setSecondsLeft(data.instance.expires_in_secs);
         setInst(data.instance);
-        setEndpoint(data.endpoint);
-        // also let the parent know (so InstanceCard can pick it up)
-        onDeploy(data.instance, data.endpoint);
+        setEndpoint(data.instance.endpoint);
+        onDeploy(data.instance, data.instance.endpoint);
         setBusy(false);
     }
 

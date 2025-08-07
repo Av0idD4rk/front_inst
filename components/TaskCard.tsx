@@ -24,12 +24,12 @@ const TaskCard: FC<TaskCardProps> = ({ name, protocol, onClick }) => {
                     <CardTitle className="capitalize">{name.replace(/_/g, " ")}</CardTitle>
                 </div>
                 <CardDescription className="capitalize text-gray-500">
-                    {protocol} task
+                    {protocol}
                 </CardDescription>
             </CardHeader>
             <div className="p-4">
                 <Button onClick={onClick} className="w-full">
-                    Start
+                    View
                 </Button>
             </div>
         </Card>

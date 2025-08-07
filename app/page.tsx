@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { fetcher, authFetch, API_URL } from "@/lib/api";
 import { TaskEntry, Instance } from "@/types";
-import TaskCard from "../components/TaskCard";
-import InstanceCard from "../components/InstanceCard";
-import InstanceModal from "../components/InstanceModal";
+import TaskCard from "@/components/TaskCard";
+import InstanceCard from "@/components/InstanceCard";
+import InstanceModal from "@/components/InstanceModal";
 
 export default function HomePage() {
     const { token } = useAuth();
@@ -58,8 +58,8 @@ export default function HomePage() {
                 {tasks.map((task) => (
                     <TaskCard
                         key={task.name}
-                        name={task.name}                  // guaranteed to be the string name
-                        protocol="http"
+                        name={task.name}
+                        protocol={task.protocol}
                         onClick={() => setSelected(task.name)}
                     />
                 ))}
@@ -72,13 +72,12 @@ export default function HomePage() {
                         id={inst.id}
                         task_name={inst.task_name}
                         expires_in_secs={inst.expires_in_secs}
-                        endpoint={endpointMap[inst.id] ?? "(loading...)"}
+                        endpoint={inst.endpoint}
                         onAction={handleAction}
                     />
                 ))}
             </section>
 
-            {/* Modal for starting a new one */}
             {selected && (
                 <InstanceModal
                     taskName={selected}

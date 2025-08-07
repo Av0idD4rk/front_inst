@@ -1,6 +1,6 @@
 export interface TaskEntry {
     name: string;
-    protocol: string;
+    protocol: "http" | "tcp";
     container_port: number;
 }
 
@@ -10,5 +10,6 @@ export interface Instance {
     expires_in_secs: number;
     port: number;
     container_id: string;
+    endpoint: string;
     status: "Running" | "Stopped" | "Expired";
 }
