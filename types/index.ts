@@ -8,7 +8,6 @@ export interface Instance {
     id: number;
     task_name: string;
     expires_in_secs: number;
-    port: number;
     container_id: string;
     endpoint: string;
     status: "Running" | "Stopped" | "Expired";
